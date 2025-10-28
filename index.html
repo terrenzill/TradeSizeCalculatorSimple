@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade Size Calculator – Simple (Unlisted)</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{ --bg:#0b0f14; --fg:#e8eef5; --muted:#9fb3c8; --card:#121821; --accent:#8ab4ff; --good:#69db7c; --bad:#ff6b6b; --grid:#1b2430; }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Arial; background:var(--bg); color:var(--fg);}
+  header{padding:16px; border-bottom:1px solid var(--grid); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+  header h1{margin:0; font-size:16px; letter-spacing:.3px}
+  .container{max-width:1000px; margin:20px auto; padding:0 12px; display:grid; grid-template-columns: 1fr 1fr; gap:12px;}
+  .card{background:var(--card); border:1px solid var(--grid); border-radius:16px; padding:12px;}
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;}
+  label{font-size:12px; color:var(--muted); display:block; margin-bottom:6px;}
+  input, select{width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--grid); background:#0e141d; color:var(--fg);} 
+  .help{font-size:12px; color:var(--muted); margin-top:6px}
+  .title{font-size:14px; font-weight:600; margin:4px 0 10px}
+  .grid-3{display:grid; grid-template-columns: repeat(3, 1fr); gap:8px;}
+  .kpi{background:#0e141d; border:1px solid var(--grid); padding:10px; border-radius:12px;}
+  .kpi .k{font-size:12px; color:var(--muted);} .kpi .v{font-size:18px; font-weight:700; margin-top:4px;}
+  table{width:100%; border-collapse:collapse; margin-top:6px;}
+  th, td{padding:8px 6px; border-bottom:1px solid var(--grid); font-size:13px;}
+  th{color:var(--muted); font-weight:600; text-align:left}
+  .good{color:var(--good)} .bad{color:var(--bad)} 
+  .flex{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  button{background:var(--accent); color:#0b0f14; border:none; padding:10px 14px; border-radius:10px; font-weight:600; cursor:pointer}
+  .mutebtn{background:#0e141d; color:var(--fg); border:1px solid var(--grid);} 
+  footer{max-width:1000px; margin:12px auto 28px; padding:0 12px; color:var(--muted); font-size:12px}
+  @media (max-width:900px){ .container{grid-template-columns:1fr;} .row{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trade Size Calculator — Simple</h1>
+  <div class="flex">
+    <span style="font-size:12px;color:var(--muted)">Defaults: Balance 10,000 • Risk 1% • Leverage 1× • Binance fees/slippage</span>
+    <button id="downloadBtn" class="mutebtn">Download .html (offline)</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="card">
+    <div class="title">Inputs</div>
+    <div class="row">
+      <div>
+        <label>Account Balance (quote)</label>
+        <input type="number" id="balance" value="10000" step="0.01" min="0">
+      </div>
+      <div>
+        <label>Risk per Trade (%)</label>
+        <input type="number" id="riskPct" value="1.0" step="0.1" min="0" max="100">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Entry Price</label>
+        <input type="number" id="entry" value="50000" step="0.0001" min="0">
+      </div>
+      <div>
+        <label>Stop Price</label>
+        <input type="number" id="stop" value="49500" step="0.0001" min="0">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Direction</label>
+        <select id="side">
+          <option value="long">Long</option>
+          <option value="short">Short</option>
+        </select>
+      </div>
+      <div>
+        <label>Max Leverage (cap)</label>
+        <input type="number" id="leverage" value="1" step="1" min="1">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Fee (per side, % of notional) — Binance default</label>
+        <input type="number" id="feePct" value="0.06" step="0.01">
+        <div class="help">Example: 0.06 = 0.06% taker. Round-trip ≈ 0.12%.</div>
+      </div>
+      <div>
+        <label>Slippage (% of entry) — Binance default</label>
+        <input type="number" id="slipPct" value="0.02" step="0.01">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Quantity step (tick)</label>
+        <input type="number" id="qtyStep" value="0.001" step="0.0001" min="0.00000001">
+      </div>
+      <div>
+        <label>R targets (space/comma separated)</label>
+        <input type="text" id="rTargets" value="1,2,3,5,8">
+      </div>
+    </div>
+    <div class="flex" style="margin-top:8px">
+      <label><input type="checkbox" id="includeFees" checked> Include fees & slippage in BE</label>
+      <label><input type="checkbox" id="pyramiding"> Show Balanced Adds (2–3)</label>
+      <button id="calcBtn">Calculate</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">Summary</div>
+    <div class="grid-3">
+      <div class="kpi"><div class="k">Risk Amount</div><div class="v" id="riskAmtKpi">—</div></div>
+      <div class="kpi"><div class="k">Position Size (qty)</div><div class="v" id="qtyKpi">—</div></div>
+      <div class="kpi"><div class="k">Notional (@entry)</div><div class="v" id="notionalKpi">—</div></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="kpi"><div class="k">Stop Distance</div><div class="v" id="stopDistKpi">—</div></div>
+      <div class="kpi"><div class="k">Stop %</div><div class="v" id="stopPctKpi">—</div></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="kpi"><div class="k">Required Leverage</div><div class="v" id="levNeedKpi">—</div></div>
+      <div class="kpi"><div class="k">Breakeven (incl. costs)</div><div class="v" id="beKpi">—</div></div>
+    </div>
+
+    <div class="title" style="margin-top:16px">R Targets</div>
+    <table id="rTable"><thead><tr><th>R</th><th>Target Price</th><th>Unreal. P/L</th><th>RR</th></tr></thead><tbody></tbody></table>
+
+    <div id="addsBlock" style="display:none">
+      <div class="title" style="margin-top:16px">Balanced Add Map (optional)</div>
+      <table id="addTable"><thead><tr><th>Add #</th><th>Trigger</th><th>New Qty</th><th>Total Qty</th><th>Stop Move</th><th>Risk stays ≤</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Simple Edition: pure risk sizing. Toggle "Balanced Adds" only if you intentionally pyramid into winners.
+</footer>
+
+<script>
+function fmt(n,dec=2){ if(isNaN(n))return '—'; return Number(n).toLocaleString(undefined,{maximumFractionDigits:dec}); }
+function roundToStep(qty, step){ const s=Number(step); if(!isFinite(s)||s<=0) return qty; return Math.floor(qty/s)*s; }
+
+function calc(){
+  const bal=Number(document.getElementById('balance').value);
+  const riskPct=Number(document.getElementById('riskPct').value)/100;
+  const entry=Number(document.getElementById('entry').value);
+  const stop=Number(document.getElementById('stop').value);
+  const side=document.getElementById('side').value;
+  const levCap=Number(document.getElementById('leverage').value);
+  const feePct=Number(document.getElementById('feePct').value)/100;
+  const slipPct=Number(document.getElementById('slipPct').value)/100;
+  const qtyStep=Number(document.getElementById('qtyStep').value);
+  const includeFees=document.getElementById('includeFees').checked;
+  const showAdds=document.getElementById('pyramiding').checked;
+
+  const riskAmt=bal*riskPct;
+  const stopDist=Math.abs(entry-stop);
+  const stopPct=stopDist/entry;
+  let rawQty=riskAmt/stopDist;
+  let qty=roundToStep(rawQty, qtyStep);
+  if(qty<=0){ qty=roundToStep(rawQty, qtyStep/10) }
+
+  const notional=qty*entry;
+  const levNeed=notional>0 ? (notional/bal) : 0;
+
+  let bePriceDelta=0;
+  if(includeFees){ bePriceDelta = entry * ((feePct*2 + slipPct)); }
+
+  // KPIs
+  document.getElementById('riskAmtKpi').innerText=fmt(riskAmt,2);
+  document.getElementById('qtyKpi').innerText=fmt(qty,6);
+  document.getElementById('notionalKpi').innerText=fmt(notional,2);
+  document.getElementById('stopDistKpi').innerText=fmt(stopDist,4);
+  document.getElementById('stopPctKpi').innerText=(stopPct*100).toFixed(3)+'%';
+  document.getElementById('levNeedKpi').innerText=(levNeed).toFixed(2)+'×'+(levNeed>levCap?'  ⚠︎>cap':' ');
+  document.getElementById('beKpi').innerText=includeFees?'~'+fmt(entry + (side==='long'?bePriceDelta:-bePriceDelta),4):'≈ Entry';
+
+  // R Targets
+  const rStr=document.getElementById('rTargets').value;
+  const tokens=rStr.split(/[,\s]+/).filter(Boolean).map(Number).filter(x=>isFinite(x)&&x>0).slice(0,12);
+  const tb=document.getElementById('rTable').querySelector('tbody'); tb.innerHTML='';
+  tokens.forEach(R=>{
+    const target=side==='long'?entry+R*stopDist:entry-R*stopDist;
+    const pnl=(target-entry)*qty*(side==='long'?1:-1);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${R}</td><td>${fmt(target,4)}</td><td class="${pnl>=0?'good':'bad'}">${fmt(pnl,2)}</td><td>${R.toFixed(2)}R</td>`;
+    tb.appendChild(tr);
+  });
+
+  // Balanced Adds (optional)
+  const addsBlock = document.getElementById('addsBlock');
+  const addTb = document.getElementById('addTable').querySelector('tbody');
+  addTb.innerHTML='';
+  addsBlock.style.display = showAdds ? 'block' : 'none';
+  if(showAdds){
+    const addPlan=[1,2,3]; // +1R, +2R, +3R
+    let totalQty=qty;
+    addPlan.forEach((r,idx)=>{
+      const addPrice=side==='long'?entry+r*stopDist:entry-r*stopDist;
+      const addQty=roundToStep(qty*0.75, qtyStep);
+      totalQty=roundToStep(totalQty+addQty, qtyStep);
+      const stopMove=(idx===0?'to BE':'lock +'+(r-0.5)+'R');
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${idx+1}</td><td>Price reaches ${r}R → add @ ${fmt(addPrice,4)}</td>
+                    <td>${fmt(addQty,6)}</td><td>${fmt(totalQty,6)}</td>
+                    <td>${stopMove}</td><td>≤ ${(riskPct*100).toFixed(2)}%</td>`;
+      addTb.appendChild(tr);
+    });
+  }
+}
+
+document.getElementById('calcBtn').addEventListener('click', calc);
+window.addEventListener('load', calc);
+
+// Offline download (same file)
+document.getElementById('downloadBtn').addEventListener('click', ()=>{
+  const blob = new Blob([document.documentElement.outerHTML], {type: 'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'trade_size_calculator_simple.html';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+});
+</script>
+</body>
+</html>
